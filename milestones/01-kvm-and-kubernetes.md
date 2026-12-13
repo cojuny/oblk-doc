@@ -130,6 +130,35 @@ ansible-playbook playbooks/kubernetes.yml
 
 Ansible waits for cloud-init before installing packages. On a normal rerun it skips kubeadm initialization and joins for nodes that are already configured. If kubeadm fails partway through, inspect the failing task and `sudo journalctl -u kubelet -b` on that node before retrying; the playbook does not automatically reset nodes.
 
+### Troubleshoot: SSH host key changed after reusing an IP
+
+When a replacement VM takes an IP used by the old lab, WSL can report `REMOTE HOST IDENTIFICATION HAS CHANGED`. Verify the replacement VM's host key fingerprint through its boot console on Aorus or through its QEMU guest agent if connected. Compare that fingerprint with the one SSH presents before trusting the key.
+
+In Debian WSL, remove the entry for only the affected address, then reconnect. This example uses `.201`; substitute the affected VM's IP:
+
+```bash
+ssh-keygen -f ~/.ssh/known_hosts -R 192.168.100.201
+ssh -i ~/.ssh/oblk_ed25519 daniel@192.168.100.201
+```
+
+Type `yes` when the displayed fingerprint matches the one you verified. `ssh-keygen -R` updates WSL's `known_hosts` file; it does not change the VM or your `oblk_ed25519` login key.
+
+### Troubleshoot: Calico requires x86-64-v2
+
+If nodes stay `NotReady` and Calico's `upgrade-ipam` logs say it requires AMD64 v2, check the libvirt CPU model. The early OBLK VMs used `qemu64`, which hides CPU features that Aorus supports. The Terraform module now uses `host-passthrough` for new VMs.
+
+For an existing VM, change its persistent CPU configuration in place. Run on Aorus and repeat for each of the three VM names:
+
+```bash
+vm=oblk-k8s-control-plane
+virt-xml --connect qemu:///system "$vm" --edit --cpu host-passthrough,clearxml=yes --print-diff
+virt-xml --connect qemu:///system "$vm" --edit --cpu host-passthrough,clearxml=yes --define
+virsh -c qemu:///system shutdown "$vm"
+virsh -c qemu:///system domstate "$vm"
+```
+
+Once `domstate` reports `shut off`, run `virsh -c qemu:///system start "$vm"`. A guest reboot alone does not reload the persistent CPU definition. This procedure preserves the existing disks, VM identities, and Kubernetes state, but stopping the control plane briefly interrupts the API. Once all three guests are back, check node readiness and Calico, then rerun the Ansible playbook to complete its verification.
+
 ## Completion checks
 
 1. `virsh -c qemu:///system list --all` shows all three guests running on Aorus.
