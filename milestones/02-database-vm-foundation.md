@@ -52,3 +52,61 @@ Once reviewed, apply manually and check libvirt:
 terraform apply oblk-m02.tfplan
 virsh -c qemu:///system dominfo oblk-prod-mariadb
 ```
+
+### 2. Connect to the guest, then run the baseline
+
+On Aorus, record the SSH host fingerprint that cloud-init prints on the boot console (`virsh -c qemu:///system console oblk-prod-mariadb`; **Ctrl+]** to exit). If WSL already remembers a key for `.201`, remove the old entry with `ssh-keygen -R 192.168.100.201` only after verifying the replacement fingerprint.
+
+From Debian WSL, verify the SSH fingerprint, then run:
+
+```bash
+ssh -i ~/.ssh/oblk_ed25519 daniel@192.168.100.201 hostname
+cd /mnt/c/files/OBLK/oblk-infra/ansible
+export ANSIBLE_CONFIG="$PWD/ansible.cfg"
+ansible-playbook playbooks/baseline.yml
+```
+
+Run these checks inside the database VM:
+
+```bash
+sudo -n true
+cloud-init status --long
+ip -br address
+ip route
+nproc
+free -h
+lsblk
+df -h /
+getent hosts archive.ubuntu.com
+timedatectl show --property=NTPSynchronized --value
+```
+
+The disk should appear as 40 GiB, and the root filesystem should grow to use the available partition space. Filesystem capacity is slightly lower than virtual disk capacity. On Aorus, confirm the guest agent responds:
+
+```bash
+virsh -c qemu:///system qemu-agent-command oblk-prod-mariadb \
+  '{"execute":"guest-ping"}'
+```
+
+If cloud-init reports an error, inspect `sudo journalctl -u cloud-final -b` in the guest. If synchronization never completes, check the guest gateway and DNS, then inspect `timedatectl status` and the guest's time service logs.
+
+### 3. Verify restart and repeatability
+
+On Aorus, request a graceful guest shutdown. Wait until `domstate` reports `shut off` before starting it:
+
+```bash
+virsh -c qemu:///system shutdown oblk-prod-mariadb
+virsh -c qemu:///system domstate oblk-prod-mariadb
+# Once it reports shut off:
+virsh -c qemu:///system start oblk-prod-mariadb
+```
+
+Verify `.201` is reachable again, rerun the baseline playbook, and check that Terraform reports no pending changes. On the Kubernetes control plane, verify all nodes remain `Ready` and the Calico and CoreDNS rollouts are healthy. A full Aorus power cycle is a separate test in Milestone 03.
+
+## Completion checks
+
+- Four libvirt guests have the intended sizes and autostart settings.
+- The database guest passes SSH, sudo, cloud-init, disk, network, guest-agent, and time synchronization checks.
+- A graceful guest restart restores SSH access without reapplying Terraform.
+- The second Ansible run succeeds without unexpected changes; Terraform reports no changes.
+- Kubernetes remains healthy.
