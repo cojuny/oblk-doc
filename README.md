@@ -6,7 +6,7 @@ Each milestone documents its goal, the files that implement it, how to operate i
 | --- | --- | --- |
 | [01 — Aorus KVM and Kubernetes](milestones/01-kvm-and-kubernetes.md) | Verify the KVM host, provision three VMs, and bootstrap Kubernetes | Complete |
 | [02 — Database VM Foundation](milestones/02-database-vm-foundation.md) | Provision and verify the dedicated MariaDB guest on Aorus | In progress |
-| 03 — Power lifecycle and host reliability | Graceful shutdown, automatic cold start, and initial etcd backups | Planned |
+| [03 — Power lifecycle and host reliability](milestones/03-power-lifecycle-and-host-reliability.md) | Graceful shutdown, automatic cold start, and initial etcd backups | Complete |
 | 04 — Kubernetes platform foundation | Storage, MetalLB, ingress, and private TLS | Planned |
 | 05 — AWS foundation | IAM, S3, ECR, KMS, and budget alerts | Planned |
 | 06 — Database, secrets, and GitOps | MariaDB service and backups, Vault, and Argo CD | Planned |
