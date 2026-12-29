@@ -13,3 +13,9 @@ Each milestone documents its goal, the files that implement it, how to operate i
 | 07 — Desktop delivery platform | Desktop CI, image builds, scanning, publishing, and GitOps promotion | Planned |
 | 08 — Application MVP and access | Authentication, trade journal, screenshot storage, and application ingress | Planned |
 | 09 — Observability and recovery validation | Monitoring, rollbacks, restore drills, and independent cold starts | Planned |
+
+## Appendices
+
+| Document | Scope |
+| --- | --- |
+| [A — KVM snapshots, full VM backups, and project recovery backups](appendices/backup-and-restore-lab.md) | Learning procedures for three backup levels, verification, isolated recovery, and evidence recording |
