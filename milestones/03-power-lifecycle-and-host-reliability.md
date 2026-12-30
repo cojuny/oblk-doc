@@ -77,6 +77,22 @@ gpg --decrypt "$archive" | tar -tzf -
 
 Expect `aorus.tar.gz` and `control-plane.tar.gz`. They contain Terraform state and inactive libvirt XML, and an etcd snapshot plus `/etc/kubernetes` (including PKI and kubeconfigs), respectively. The backup does not include VM disks, database data, or future persistent volumes. Keep the last three successful backups off Aorus and retain the pre-change archive until the change is verified.
 
+### What each backup file stores
+
+The encrypted `oblk-foundation-*.tar.gz.gpg` archive contains the two inner archives below. Paths in the second column are relative to their inner archive.
+
+| Inner archive | File or directory | What it stores | Recovery purpose and limits |
+| --- | --- | --- | --- |
+| `aorus.tar.gz` | `terraform.tfstate` | Terraform's recorded resources, attributes, and libvirt resource IDs | Helps reconcile infrastructure management with actual resources; does not contain VM disks or recreate their contents. |
+| `aorus.tar.gz` | `<vm-name>.xml` for each of the four OBLK VMs | Persistent libvirt definitions: CPU, RAM, disk paths, network attachments, and other VM settings | Helps recreate VM definitions once referenced disks and host resources exist; the XML is not a full VM backup. |
+| `control-plane.tar.gz` | `etcd.snapshot` | Kubernetes API state, including Deployments, Services, Secrets, ConfigMaps, node records, and PV/PVC definitions | Restores the cluster's recorded state using compatible etcd restore tooling; does not contain container images or the files inside persistent volumes. |
+| `control-plane.tar.gz` | `etc/kubernetes/manifests/` | Static-pod manifests for etcd and the Kubernetes control-plane components | Restores component configuration; referenced software, images, paths, and networking must also be available. |
+| `control-plane.tar.gz` | `etc/kubernetes/pki/` | Kubernetes and etcd certificates, private keys, and service-account signing keys present at backup time | Restores control-plane identity and trust material; certificate validity and address compatibility still need checking. |
+| `control-plane.tar.gz` | `etc/kubernetes/*.conf` | Kubeconfigs present at backup time, including API endpoints and component/admin credentials | Restores client and component access configuration; credentials are sensitive and must match the recovered cluster. |
+| `control-plane.tar.gz` | Other files under `etc/kubernetes/`, if present | Additional local Kubernetes configuration, such as a saved kubeadm configuration | Preserves files actually present in this directory; does not capture configuration elsewhere on the guest. |
+
+**Recovery assumes working VMs and compatible Kubernetes prerequisites, or that these have first been rebuilt.** This backup restores control-plane state and supporting configuration, not guest operating systems, installed software, MariaDB records, or application persistent-volume contents. Those require separate VM, database, or volume backups.
+
 For recovery, decrypt only into a private recovery location. Restore an etcd snapshot with version-compatible `etcdutl` in an **isolated environment** using the saved kubeadm configuration and PKI. Validate API readiness and known Kubernetes objects; do not point a test control plane at the production network or state. Terraform state should be restored only after checking its resource IDs against libvirt. Do not apply it to rebuild guest filesystems. Archive readability and `etcdutl snapshot status` do **not** prove a restore; record the isolated restore result separately.
 
 ## 3. Shut down gracefully
